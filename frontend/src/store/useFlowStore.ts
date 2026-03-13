@@ -4,6 +4,7 @@ import type { StageNumber, StageStatus, StageData, WSMessage, ProviderInfo } fro
 interface FlowState {
   connected: boolean;
   providers: ProviderInfo[];
+  currentProvider: string | null; // Currently selected provider name
   currentStage: StageNumber;
   currentStatus: StageStatus;
   viewingStage: StageNumber;
@@ -11,6 +12,7 @@ interface FlowState {
 
   setConnected: (connected: boolean) => void;
   setProviders: (providers: ProviderInfo[]) => void;
+  setCurrentProvider: (provider: string | null) => void;
   handleStageUpdate: (msg: WSMessage) => void;
   viewStage: (stage: StageNumber) => void;
   canGoNext: () => boolean;
@@ -21,6 +23,7 @@ interface FlowState {
 export const useFlowStore = create<FlowState>((set, get) => ({
   connected: false,
   providers: [],
+  currentProvider: null,
   currentStage: 0,
   currentStatus: 'ready',
   viewingStage: 0,
@@ -28,6 +31,7 @@ export const useFlowStore = create<FlowState>((set, get) => ({
 
   setConnected: (connected) => set({ connected }),
   setProviders: (providers) => set({ providers }),
+  setCurrentProvider: (provider) => set({ currentProvider: provider }),
 
   handleStageUpdate: (msg) => {
     const stageData: StageData = {
@@ -70,6 +74,7 @@ export const useFlowStore = create<FlowState>((set, get) => ({
 
   reset: () =>
     set({
+      currentProvider: null,
       currentStage: 0,
       currentStatus: 'ready',
       viewingStage: 0,

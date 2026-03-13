@@ -62,6 +62,10 @@ export interface FlowStep {
   request?: RequestInfo;
   response?: ResponseInfo;
   url?: string;
+  externalLink?: {
+    template: string;
+    label: string;
+  };
 }
 
 export type ArrowVisualState = 'future' | 'past' | 'current' | 'hold';

@@ -1,0 +1,47 @@
+{
+  "providers": [
+    {
+      "id": "microsoft",
+      "name": "Microsoft",
+      "displayName": "Microsoft Azure AD",
+      "description": "Microsoft Azure Active Directory (Entra ID)",
+      "issuer": "https://login.microsoftonline.com/3b59f0fc-32e1-4c16-b12d-e99f3f2077e2/v2.0",
+      "authorizationEndpoint": "https://login.microsoftonline.com/3b59f0fc-32e1-4c16-b12d-e99f3f2077e2/oauth2/v2.0/authorize",
+      "tokenEndpoint": "https://login.microsoftonline.com/3b59f0fc-32e1-4c16-b12d-e99f3f2077e2/oauth2/v2.0/token",
+      "discoveryEndpoint": "https://login.microsoftonline.com/3b59f0fc-32e1-4c16-b12d-e99f3f2077e2/v2.0/.well-known/openid-configuration",
+      "jwksEndpoint": "https://login.microsoftonline.com/3b59f0fc-32e1-4c16-b12d-e99f3f2077e2/discovery/v2.0/keys",
+      "scopes": ["openid", "profile", "email", "User.Read"],
+      "icon": "🔷",
+      "color": "#0078D4"
+    },
+    {
+      "id": "google",
+      "name": "Google",
+      "displayName": "Google OAuth 2.0",
+      "description": "Google Identity Platform",
+      "issuer": "https://accounts.google.com",
+      "authorizationEndpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+      "tokenEndpoint": "https://oauth2.googleapis.com/token",
+      "discoveryEndpoint": "https://accounts.google.com/.well-known/openid-configuration",
+      "jwksEndpoint": "https://www.googleapis.com/oauth2/v3/certs",
+      "scopes": ["openid", "profile", "email"],
+      "icon": "🔴",
+      "color": "#EA4335"
+    },
+    {
+      "id": "kakao",
+      "name": "Kakao",
+      "displayName": "카카오 로그인",
+      "description": "Kakao OAuth 2.0",
+      "issuer": "https://kauth.kakao.com",
+      "authorizationEndpoint": "https://kauth.kakao.com/oauth/authorize",
+      "tokenEndpoint": "https://kauth.kakao.com/oauth/token",
+      "discoveryEndpoint": null,
+      "jwksEndpoint": null,
+      "scopes": ["openid", "profile", "account_email"],
+      "icon": "💬",
+      "color": "#FEE500",
+      "note": "Kakao는 표준 OIDC Discovery를 지원하지 않습니다"
+    }
+  ]
+}

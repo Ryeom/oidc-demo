@@ -15,6 +15,7 @@ interface ArrowProps {
   sublabel?: string;
   url?: string;
   state: ArrowVisualState;
+  stepIndexInStage: number; // 같은 stage 내에서의 순서 (0부터 시작)
   onClick?: () => void;
   onHover?: (hovering: boolean, event?: React.MouseEvent) => void;
   tooltipData?: { request?: any; response?: any };
@@ -34,7 +35,7 @@ const STATE_OPACITY: Record<ArrowVisualState, number> = {
   hold: 1,
 };
 
-export function Arrow({ from, to, y, label, sublabel, url, state, onClick, onHover }: ArrowProps) {
+export function Arrow({ from, to, y, label, sublabel, url, state, stepIndexInStage, onClick, onHover }: ArrowProps) {
   const x1 = PARTICIPANT_X[from];
   const x2 = PARTICIPANT_X[to];
   const isClickable = state === 'past' || state === 'current' || state === 'hold';
@@ -43,6 +44,9 @@ export function Arrow({ from, to, y, label, sublabel, url, state, onClick, onHov
   const arrowHeadX = x2 - direction * 8;
   const midX = (x1 + x2) / 2;
   const color = STATE_COLORS[state];
+
+  // 순차적 애니메이션을 위한 딜레이 계산
+  const animationDelay = stepIndexInStage * 1.0; // 각 화살표마다 1.0초 딜레이
 
   const handleMouseEnter = (e: React.MouseEvent) => {
     if (isHoverable && onHover) {
@@ -59,7 +63,7 @@ export function Arrow({ from, to, y, label, sublabel, url, state, onClick, onHov
   return (
     <motion.g
       animate={{ opacity: STATE_OPACITY[state] }}
-      transition={{ duration: 0.4 }}
+      transition={{ duration: 0.4, delay: state === 'current' ? animationDelay : 0 }}
       onClick={isClickable ? onClick : undefined}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -76,7 +80,7 @@ export function Arrow({ from, to, y, label, sublabel, url, state, onClick, onHov
         strokeDasharray={state === 'future' ? '6 4' : '0'}
         initial={state === 'current' ? { pathLength: 0 } : undefined}
         animate={state === 'current' ? { pathLength: 1 } : undefined}
-        transition={{ duration: 0.8, ease: 'easeOut' }}
+        transition={{ duration: 0.6, ease: 'easeOut', delay: state === 'current' ? animationDelay : 0 }}
       />
 
       {/* Arrow head */}
@@ -121,6 +125,7 @@ export function Arrow({ from, to, y, label, sublabel, url, state, onClick, onHov
               transition={{
                 duration: 0.8,
                 ease: 'easeOut',
+                delay: animationDelay, // 순차적 애니메이션 딜레이 적용
               }}
             />
           )}

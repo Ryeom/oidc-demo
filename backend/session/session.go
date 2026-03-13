@@ -46,8 +46,9 @@ type FlowSession struct {
 	wsMu   sync.Mutex
 
 	// OIDC flow state
-	State string
-	Nonce string
+	State        string
+	Nonce        string
+	ProviderName string // Provider name (e.g., "microsoft", "google")
 
 	// Accumulated data per stage
 	StageData map[Stage]interface{}

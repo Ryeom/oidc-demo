@@ -3,9 +3,9 @@ import { Lifeline } from './Lifeline';
 import { Arrow } from './Arrow';
 import { HoldIndicator } from './HoldIndicator';
 import { Tooltip } from './Tooltip';
-import { FLOW_STEPS, PARTICIPANTS } from '../../constants/flowSteps';
+import { PARTICIPANTS } from '../../constants/flowSteps';
 import { getArrowTooltipData } from '../../utils/flowDataHelpers';
-import type { StageNumber, StageStatus, ArrowVisualState, StageData } from '../../types';
+import type { StageNumber, StageStatus, ArrowVisualState, StageData, FlowStep } from '../../types';
 
 const PARTICIPANT_X = { browser: 200, backend: 500, idp: 800 };
 const ARROW_START_Y = 100;
@@ -29,6 +29,7 @@ function getArrowState(
 }
 
 interface SequenceDiagramProps {
+  flowSteps: FlowStep[];
   viewingStage: StageNumber;
   currentStage: StageNumber;
   currentStatus: StageStatus;
@@ -37,6 +38,7 @@ interface SequenceDiagramProps {
 }
 
 export function SequenceDiagram({
+  flowSteps,
   viewingStage,
   currentStage,
   currentStatus,
@@ -50,11 +52,11 @@ export function SequenceDiagram({
     data: any;
   }>({ visible: false, x: 0, y: 0, data: null });
 
-  const svgHeight = ARROW_START_Y + FLOW_STEPS.length * ARROW_SPACING + 40;
+  const svgHeight = ARROW_START_Y + flowSteps.length * ARROW_SPACING + 40;
 
   // Find where hold indicators should appear
   const holdPositions: { x: number; y: number }[] = [];
-  FLOW_STEPS.forEach((step, i) => {
+  flowSteps.forEach((step, i) => {
     if (
       step.holdAfter &&
       step.stage === viewingStage &&
@@ -103,7 +105,7 @@ export function SequenceDiagram({
         })}
 
         {/* Arrows */}
-        {FLOW_STEPS.map((step, i) => {
+        {flowSteps.map((step, i) => {
           const y = ARROW_START_Y + i * ARROW_SPACING;
           const state = getArrowState(
             step.stage,
@@ -113,6 +115,10 @@ export function SequenceDiagram({
             step.holdAfter,
           );
           const tooltipData = getArrowTooltipData(step.id, step.stage, stageHistory);
+
+          // 같은 stage 내에서의 인덱스 계산
+          const stepsInSameStage = flowSteps.filter(s => s.stage === step.stage);
+          const stepIndexInStage = stepsInSameStage.findIndex(s => s.id === step.id);
 
           return (
             <Arrow
@@ -124,13 +130,15 @@ export function SequenceDiagram({
               sublabel={step.sublabel}
               url={step.url}
               state={state}
+              stepIndexInStage={stepIndexInStage}
               onClick={() => {
                 if (step.stage <= currentStage) {
                   onStageClick(step.stage);
                 }
               }}
               onHover={(hovering, event) => {
-                if (hovering && tooltipData && event) {
+                // externalLink가 있는 경우 툴팁 표시하지 않음 (Discovery/JWKS 문서 등)
+                if (hovering && tooltipData && event && !step.externalLink) {
                   const rect = (event.currentTarget as SVGElement).getBoundingClientRect();
                   const x = rect.left + rect.width / 2;
                   const y = rect.top;
