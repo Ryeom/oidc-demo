@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Lifeline } from './Lifeline';
 import { Arrow } from './Arrow';
 import { HoldIndicator } from './HoldIndicator';
-import { Tooltip } from './Tooltip';
+import { StepDetailModal } from './StepDetailModal';
 import { PARTICIPANTS } from '../../constants/flowSteps';
 import { getArrowTooltipData } from '../../utils/flowDataHelpers';
 import type { StageNumber, StageStatus, ArrowVisualState, StageData, FlowStep } from '../../types';
@@ -34,7 +34,8 @@ interface SequenceDiagramProps {
   currentStage: StageNumber;
   currentStatus: StageStatus;
   stageHistory: Map<StageNumber, StageData>;
-  onStageClick: (stage: StageNumber) => void;
+  onStageClick?: (stage: StageNumber) => void;
+  onModalStateChange?: (isOpen: boolean) => void;
 }
 
 export function SequenceDiagram({
@@ -43,14 +44,23 @@ export function SequenceDiagram({
   currentStage,
   currentStatus,
   stageHistory,
-  onStageClick,
+  onModalStateChange,
 }: SequenceDiagramProps) {
-  const [tooltip, setTooltip] = useState<{
-    visible: boolean;
-    x: number;
-    y: number;
+  const [selectedStep, setSelectedStep] = useState<{
+    step: FlowStep;
     data: any;
-  }>({ visible: false, x: 0, y: 0, data: null });
+  } | null>(null);
+
+  // 모달 상태 변경 시 부모에게 알림
+  const handleModalOpen = (step: FlowStep, data: any) => {
+    setSelectedStep({ step, data });
+    onModalStateChange?.(true);
+  };
+
+  const handleModalClose = () => {
+    setSelectedStep(null);
+    onModalStateChange?.(false);
+  };
 
   const svgHeight = ARROW_START_Y + flowSteps.length * ARROW_SPACING + 40;
 
@@ -132,25 +142,17 @@ export function SequenceDiagram({
               state={state}
               stepIndexInStage={stepIndexInStage}
               onClick={() => {
-                if (step.stage <= currentStage) {
-                  onStageClick(step.stage);
+                // 클릭 시 모달 열기 (stage 이동 대신)
+                // 3-2번(idp-response)은 모달 표시 안 함
+                if (step.id === 'idp-response') {
+                  return;
+                }
+                if (state === 'past' || state === 'current' || state === 'hold') {
+                  handleModalOpen(step, tooltipData);
                 }
               }}
-              onHover={(hovering, event) => {
-                // externalLink가 있는 경우 툴팁 표시하지 않음 (Discovery/JWKS 문서 등)
-                if (hovering && tooltipData && event && !step.externalLink) {
-                  const rect = (event.currentTarget as SVGElement).getBoundingClientRect();
-                  const x = rect.left + rect.width / 2;
-                  const y = rect.top;
-                  setTooltip({
-                    visible: true,
-                    x,
-                    y,
-                    data: tooltipData,
-                  });
-                } else {
-                  setTooltip(prev => ({ ...prev, visible: false }));
-                }
+              onHover={() => {
+                // 호버 이벤트는 더 이상 사용하지 않음 (모달로 대체)
               }}
             />
           );
@@ -162,60 +164,19 @@ export function SequenceDiagram({
         ))}
       </svg>
 
-      {/* Tooltip */}
-      <Tooltip x={tooltip.x} y={tooltip.y} visible={tooltip.visible}>
-        {tooltip.data && (
-          <div className="space-y-3">
-            {tooltip.data.request && (
-              <div>
-                <div className="text-xs font-semibold text-gray-900 mb-1">Request:</div>
-                <div className="text-xs space-y-1">
-                  {tooltip.data.request.method && (
-                    <div><span className="text-gray-600">Method:</span> {tooltip.data.request.method}</div>
-                  )}
-                  {tooltip.data.request.url && (
-                    <div><span className="text-gray-600">URL:</span> {tooltip.data.request.url}</div>
-                  )}
-                  {tooltip.data.request.params && (
-                    <div>
-                      <span className="text-gray-600">Params:</span>
-                      <pre className="mt-1 text-xs bg-gray-50 p-1 rounded overflow-x-auto max-w-md">
-                        {JSON.stringify(tooltip.data.request.params, null, 2)}
-                      </pre>
-                    </div>
-                  )}
-                  {tooltip.data.request.body && (
-                    <div>
-                      <span className="text-gray-600">Body:</span>
-                      <pre className="mt-1 text-xs bg-gray-50 p-1 rounded overflow-x-auto max-w-md">
-                        {JSON.stringify(tooltip.data.request.body, null, 2)}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-            {tooltip.data.response && (
-              <div>
-                <div className="text-xs font-semibold text-gray-900 mb-1">Response:</div>
-                <div className="text-xs space-y-1">
-                  {tooltip.data.response.status && (
-                    <div><span className="text-gray-600">Status:</span> {tooltip.data.response.status}</div>
-                  )}
-                  {tooltip.data.response.body && (
-                    <div>
-                      <span className="text-gray-600">Body:</span>
-                      <pre className="mt-1 text-xs bg-gray-50 p-1 rounded overflow-x-auto max-w-md">
-                        {JSON.stringify(tooltip.data.response.body, null, 2)}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </Tooltip>
+      {/* Step Detail Modal */}
+      {selectedStep && (
+        <StepDetailModal
+          isOpen={!!selectedStep}
+          onClose={handleModalClose}
+          step={{
+            ...selectedStep.step,
+            from: selectedStep.step.from,
+            to: selectedStep.step.to
+          }}
+          data={selectedStep.data}
+        />
+      )}
     </div>
   );
 }

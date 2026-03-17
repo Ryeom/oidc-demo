@@ -204,12 +204,32 @@ func (c *Client) VerifyIDToken(ctx context.Context, rawIDToken, nonce string) (m
 		}, nil
 	}
 
+	// Extract nonce from ID token claims
+	var claims struct {
+		Nonce string `json:"nonce"`
+	}
+	if err := idToken.Claims(&claims); err != nil {
+		return map[string]interface{}{
+			"verified":        false,
+			"error":           "Failed to extract claims: " + err.Error(),
+			"signature_valid": true,
+		}, nil
+	}
+
+	// Properly verify nonce matches
+	nonceMatch := false
+	if nonce != "" && claims.Nonce != "" {
+		nonceMatch = (claims.Nonce == nonce)
+	}
+
 	details := map[string]interface{}{
 		"verified":        true,
 		"signature_valid": true,
 		"issuer_match":    idToken.Issuer == c.config.Issuer,
 		"audience_match":  containsString(idToken.Audience, c.config.ClientID),
-		"nonce_match":     nonce != "",
+		"nonce_match":     nonceMatch,
+		"nonce_expected":  nonce,
+		"nonce_actual":    claims.Nonce,
 		"not_expired":     true,
 	}
 
@@ -234,6 +254,17 @@ func (c *Client) FetchUserInfo(ctx context.Context, accessToken string) (map[str
 	var claims map[string]interface{}
 	if err := userInfo.Claims(&claims); err != nil {
 		return nil, fmt.Errorf("failed to parse userinfo claims: %w", err)
+	}
+
+	// For Microsoft: UserInfo endpoint doesn't include picture, fetch it separately
+	if strings.Contains(c.config.Issuer, "microsoftonline.com") {
+		log.Printf("Fetching additional profile data from MS Graph API for picture")
+		if photo, err := fetchMSGraphPhoto(ctx, accessToken); err == nil && photo != "" {
+			claims["picture"] = photo
+			log.Printf("Profile photo added to userinfo claims")
+		} else if err != nil {
+			log.Printf("Failed to fetch profile photo: %v", err)
+		}
 	}
 
 	return claims, nil

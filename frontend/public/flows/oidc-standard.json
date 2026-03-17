@@ -2,9 +2,18 @@
   "flowName": "OIDC Authorization Code Flow",
   "description": "Standard OpenID Connect Authorization Code Flow with Discovery and JWKS",
   "participants": [
-    { "id": "browser", "label": "브라우저 (사용자)" },
-    { "id": "backend", "label": "백엔드 (RP)" },
-    { "id": "idp", "label": "IdP (인증 제공자)" }
+    {
+      "id": "browser",
+      "label": "브라우저 (사용자)"
+    },
+    {
+      "id": "backend",
+      "label": "백엔드 (RP)"
+    },
+    {
+      "id": "idp",
+      "label": "IdP (인증 제공자)"
+    }
   ],
   "steps": [
     {
@@ -13,10 +22,36 @@
       "from": "browser",
       "to": "backend",
       "label": "1. \"{provider} 로그인\" 클릭",
-      "sublabel": "POST /api/login",
+      "sublabel": "GET /auth/login?redirect_uri={FE_CALLBACK}",
       "tooltip": {
         "type": "standard",
         "stepId": "auth-1"
+      }
+    },
+    {
+      "id": "fe-callback-verify",
+      "stage": 1,
+      "from": "backend",
+      "to": "backend",
+      "label": "1-1. FE_CALLBACK 검증",
+      "sublabel": "FE_CALLBACK가 허용된 주소인지 검증",
+      "tooltip": {
+        "type": "standard",
+        "stepId": "fe-callback-verify"
+      }
+    },
+    {
+      "id": "pkce-1",
+      "stage": 1,
+      "from": "backend",
+      "to": "backend",
+      "label": "1-2. PKCE & State 준비",
+      "sublabel": "state 생성, code_verifier 생성 → code_challenge 계산 (SHA256)",
+      "tooltip": {
+        "type": "security",
+        "stepId": "pkce-1",
+        "title": "🔐 PKCE (Proof Key for Code Exchange) 준비",
+        "content": "**PKCE란?**\n• 발음: 픽시(Pixie)\n• Authorization Code 탈취 공격 방지 메커니즘\n• 공개 클라이언트(모바일/SPA) 보안 필수\n\n**작동 원리:**\n1. 백엔드가 비밀값(verifier) 생성\n2. 해시값(challenge)만 IdP에 전송\n3. 나중에 verifier로 본인 증명\n\n클릭하여 자세한 설명 보기"
       }
     },
     {
@@ -25,7 +60,7 @@
       "from": "backend",
       "to": "browser",
       "label": "2. 302 Redirect to IdP",
-      "sublabel": "state 생성 및 세션 저장",
+      "sublabel": "state, code_challenge, code_challenge_method 포함",
       "holdAfter": true,
       "tooltip": {
         "type": "standard",
@@ -38,10 +73,35 @@
       "from": "browser",
       "to": "idp",
       "label": "3. 로그인 페이지 접속",
-      "sublabel": "GET /oauth/authorize?client_id=...&redirect_uri=...&state=...&nonce=...",
+      "sublabel": "GET /oauth/authorize?client_id=...&code_challenge=...&code_challenge_method=S256",
       "tooltip": {
         "type": "standard",
         "stepId": "auth-3"
+      }
+    },
+    {
+      "id": "idp-recognition",
+      "stage": 1,
+      "from": "idp",
+      "to": "idp",
+      "label": "3-1. IdP가 요청 검증 및 세션 생성",
+      "sublabel": "client_id 확인, redirect_uri 검증, state/PKCE 세션 보관",
+      "tooltip": {
+        "type": "standard",
+        "stepId": "idp-recognition"
+      }
+    },
+    {
+      "id": "idp-response",
+      "stage": 1,
+      "from": "idp",
+      "to": "browser",
+      "label": "3-2. 맞춤형 로그인 페이지 제공",
+      "sublabel": "\"바이비가 다음 권한을 요청합니다\" 표시",
+      "holdAfter": true,
+      "tooltip": {
+        "type": "standard",
+        "stepId": "idp-response"
       }
     },
     {
@@ -87,10 +147,22 @@
       "from": "backend",
       "to": "idp",
       "label": "7. POST /oauth/token",
-      "sublabel": "code → token 교환 요청",
+      "sublabel": "code + code_verifier → token 교환 요청",
       "tooltip": {
         "type": "standard",
         "stepId": "token-1"
+      }
+    },
+    {
+      "id": "pkce-verify",
+      "stage": 3,
+      "from": "idp",
+      "to": "idp",
+      "label": "8. PKCE 검증",
+      "sublabel": "SHA256(code_verifier) == code_challenge 확인",
+      "tooltip": {
+        "type": "standard",
+        "stepId": "pkce-verify"
       }
     },
     {
@@ -98,7 +170,7 @@
       "stage": 3,
       "from": "idp",
       "to": "backend",
-      "label": "8. Token Response",
+      "label": "9. Token Response",
       "sublabel": "{access_token, id_token, refresh_token}",
       "holdAfter": true,
       "tooltip": {
@@ -111,7 +183,7 @@
       "stage": 4,
       "from": "backend",
       "to": "idp",
-      "label": "9. Discovery Document 요청",
+      "label": "10. Discovery Document 요청",
       "sublabel": "GET /.well-known/openid-configuration",
       "externalLink": {
         "template": "{issuer}/.well-known/openid-configuration",
@@ -127,12 +199,8 @@
       "stage": 4,
       "from": "idp",
       "to": "backend",
-      "label": "10. Discovery Document 응답",
+      "label": "11. Discovery Document 응답",
       "sublabel": "JWKS 엔드포인트 확인",
-      "externalLink": {
-        "template": "{issuer}/.well-known/openid-configuration",
-        "label": "🔗 Discovery 문서"
-      },
       "tooltip": {
         "type": "standard",
         "stepId": "discovery-2"
@@ -143,7 +211,7 @@
       "stage": 4,
       "from": "backend",
       "to": "idp",
-      "label": "11. 공개키 목록 요청",
+      "label": "12. 공개키 목록 요청",
       "sublabel": "GET /discovery/keys",
       "externalLink": {
         "template": "{jwks_uri}",
@@ -159,12 +227,8 @@
       "stage": 4,
       "from": "idp",
       "to": "backend",
-      "label": "12. JWKS (공개키 목록)",
+      "label": "13. JWKS (공개키 목록)",
       "sublabel": "공개키 캐싱 (TTL 설정)",
-      "externalLink": {
-        "template": "{jwks_uri}",
-        "label": "🔗 JWKS 공개키"
-      },
       "tooltip": {
         "type": "standard",
         "stepId": "jwks-2"
@@ -175,8 +239,9 @@
       "stage": 4,
       "from": "backend",
       "to": "backend",
-      "label": "13. ID Token 검증",
-      "sublabel": "Signature, iss, aud, exp 검증",
+      "label": "14. ID Token 검증",
+      "sublabel": "Signature, iss, aud, exp, nbf, nonce 검증",
+      "holdAfter": true,
       "tooltip": {
         "type": "standard",
         "stepId": "verify-1"
@@ -187,15 +252,20 @@
       "stage": 4,
       "from": "backend",
       "to": "browser",
-      "label": "14. 302 Redirect to /main",
-      "sublabel": "세션 생성 및 로그인 완료",
+      "label": "15. 302 Redirect to FE_CALLBACK",
+      "sublabel": "1-1에서 검증한 프론트엔드 URL로 리다이렉트 (세션 생성 완료)",
       "tooltip": {
         "type": "standard",
         "stepId": "session-1"
       }
     }
   ],
-  "stageSeparators": [3, 5, 7],
+  "stageSeparators": [
+    5,
+    7,
+    9,
+    17
+  ],
   "variables": {
     "provider": "Provider name (e.g., Microsoft, Google)",
     "issuer": "IdP issuer URL",

@@ -7,8 +7,22 @@ interface JwtDecoderProps {
 
 function safeBase64Decode(str: string): string {
   try {
+    // Base64url to Base64
     const padded = str.replace(/-/g, '+').replace(/_/g, '/');
-    return atob(padded);
+
+    // Decode base64 to binary string
+    const binaryString = atob(padded);
+
+    // Convert binary string to UTF-8
+    // This handles multi-byte UTF-8 characters properly
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+
+    // Use TextDecoder to properly decode UTF-8
+    const decoder = new TextDecoder('utf-8');
+    return decoder.decode(bytes);
   } catch {
     return '{}';
   }

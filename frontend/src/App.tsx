@@ -9,6 +9,7 @@ import { SettingsModal } from './components/SettingsModal/SettingsModal';
 import { Tabs } from './components/Tabs/Tabs';
 import { ConceptsTab } from './components/ConceptsTab/ConceptsTab';
 import { SetupTab } from './components/SetupTab/SetupTab';
+import { StandardsTab } from './components/StandardsTab/StandardsTab';
 import { FLOW_STEPS } from './constants/flowSteps';
 import {
   fetchFlowList,
@@ -140,16 +141,22 @@ function App() {
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('flow'); // 'concepts', 'setup', 'flow'
+  const [isStepModalOpen, setIsStepModalOpen] = useState(false);
 
   const handleProviderChange = useCallback((provider: string) => {
     setCurrentProvider(provider);
     setIsSettingsOpen(false);
   }, [setCurrentProvider]);
 
-  useKeyboard(handleNext, handlePrev);
+  const handleStartMicrosoft = useCallback(() => {
+    handleStartLogin('microsoft');
+  }, [handleStartLogin]);
+
+  useKeyboard(handleNext, handlePrev, sendReset, handleStartMicrosoft, isStepModalOpen);
 
   const tabs = [
     { id: 'concepts', label: '개념', icon: <span>📚</span> },
+    { id: 'standards', label: 'OIDC 표준', icon: <span>📋</span> },
     { id: 'setup', label: '설정 가이드', icon: <span>⚙️</span> },
     { id: 'flow', label: '흐름 실행', icon: <span>▶️</span> },
   ];
@@ -231,7 +238,7 @@ function App() {
                         : 'bg-gray-100 text-gray-400 cursor-not-allowed'
                     }`}
                   >
-                    다음 →
+                    {currentStage === 4 && viewingStage === 4 ? '끝' : '다음 →'}
                   </button>
                 </>
               )}
@@ -262,6 +269,8 @@ function App() {
       <main className="flex-1 overflow-hidden">
         {activeTab === 'concepts' && <ConceptsTab />}
 
+        {activeTab === 'standards' && <StandardsTab />}
+
         {activeTab === 'setup' && <SetupTab />}
 
         {activeTab === 'flow' && (
@@ -275,6 +284,7 @@ function App() {
                 currentStatus={currentStatus}
                 stageHistory={stageHistory}
                 onStageClick={(stage) => viewStage(stage)}
+                onModalStateChange={setIsStepModalOpen}
               />
             </div>
 

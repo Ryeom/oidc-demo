@@ -1,0 +1,271 @@
+{
+  "flowName": "OIDC Security (PKCE & State 상세)",
+  "description": "PKCE와 State의 보안 메커니즘을 상세히 설명하는 OIDC 플로우",
+  "participants": [
+    {
+      "id": "browser",
+      "label": "브라우저 (사용자)"
+    },
+    {
+      "id": "backend",
+      "label": "백엔드 (RP)"
+    },
+    {
+      "id": "idp",
+      "label": "IdP (인증 제공자)"
+    },
+    {
+      "id": "attacker",
+      "label": "공격자 (옵션)",
+      "color": "#ff4444"
+    }
+  ],
+  "steps": [
+    {
+      "id": "auth-1",
+      "stage": 1,
+      "from": "browser",
+      "to": "backend",
+      "label": "1. \"{provider} 로그인\" 클릭",
+      "sublabel": "POST /api/login",
+      "tooltip": {
+        "type": "security",
+        "stepId": "auth-1",
+        "title": "로그인 시작",
+        "content": "사용자가 OAuth/OIDC 로그인을 시작합니다."
+      }
+    },
+    {
+      "id": "state-generate",
+      "stage": 1,
+      "from": "backend",
+      "to": "backend",
+      "label": "1-1. State 생성",
+      "sublabel": "crypto.randomBytes(32) → Base64URL",
+      "highlight": true,
+      "tooltip": {
+        "type": "security",
+        "stepId": "state-generate",
+        "title": "🔐 State 파라미터 생성",
+        "content": "**왜 필요한가?**\n• CSRF(Cross-Site Request Forgery) 공격 방지\n• 악의적인 사이트가 사용자 모르게 인증 요청을 보내는 것을 방지\n\n**어떻게 준비하나?**\n```javascript\n// 32바이트 랜덤 값 생성\nconst state = crypto.randomBytes(32)\n  .toString('base64url');\n\n// 세션에 저장 (나중에 검증용)\nsession.state = state;\n```\n\n**보안 포인트:**\n• 예측 불가능한 랜덤 값 사용\n• 세션별로 고유한 값 생성\n• 일회용 (사용 후 폐기)"
+      }
+    },
+    {
+      "id": "pkce-generate",
+      "stage": 1,
+      "from": "backend",
+      "to": "backend",
+      "label": "1-2. PKCE 준비",
+      "sublabel": "code_verifier 생성 → SHA256 → code_challenge",
+      "highlight": true,
+      "tooltip": {
+        "type": "security",
+        "stepId": "pkce-generate",
+        "title": "🔐 PKCE (Proof Key for Code Exchange) 준비",
+        "content": "**왜 필요한가?**\n• Authorization Code 가로채기 공격 방지\n• 모바일 앱, SPA 등 public client 보호\n• 중간자 공격(MITM) 대응\n\n**어떻게 준비하나?**\n```javascript\n// 1. Code Verifier 생성 (43-128자)\nconst verifier = crypto.randomBytes(64)\n  .toString('base64url');\n\n// 2. Code Challenge 계산\nconst challenge = crypto\n  .createHash('sha256')\n  .update(verifier)\n  .digest('base64url');\n\n// 3. Verifier는 백엔드에 안전하게 저장\nsession.codeVerifier = verifier;\n// Challenge만 IdP로 전송\n```\n\n**보안 원리:**\n• Verifier는 비밀로 유지\n• Challenge는 공개 가능 (단방향 해시)\n• SHA256으로 역산 불가능"
+      }
+    },
+    {
+      "id": "auth-2",
+      "stage": 1,
+      "from": "backend",
+      "to": "browser",
+      "label": "2. 302 Redirect to IdP",
+      "sublabel": "Location: {idp_url}?state={state}&code_challenge={challenge}&code_challenge_method=S256",
+      "tooltip": {
+        "type": "security",
+        "stepId": "auth-2",
+        "title": "IdP로 리다이렉트",
+        "content": "**전송되는 보안 파라미터:**\n• `state`: CSRF 토큰\n• `code_challenge`: PKCE 검증값\n• `code_challenge_method`: S256 (SHA256)\n\n⚠️ `code_verifier`는 전송하지 않음!"
+      }
+    },
+    {
+      "id": "auth-3",
+      "stage": 1,
+      "from": "browser",
+      "to": "idp",
+      "label": "3. IdP 인증 페이지",
+      "sublabel": "GET /oauth/authorize 파라미터 전달",
+      "tooltip": {
+        "type": "security",
+        "stepId": "auth-3",
+        "title": "IdP가 받는 정보",
+        "content": "IdP는 다음을 저장:\n• `state`: 그대로 돌려줄 값\n• `code_challenge`: 나중에 검증할 값"
+      }
+    },
+    {
+      "id": "attack-scenario-1",
+      "stage": 2,
+      "from": "attacker",
+      "to": "browser",
+      "label": "❌ CSRF 공격 시도",
+      "sublabel": "악의적 사이트에서 가짜 인증 요청",
+      "color": "#ff4444",
+      "dashed": true,
+      "tooltip": {
+        "type": "security",
+        "stepId": "attack-scenario-1",
+        "title": "🚫 State가 없다면?",
+        "content": "**공격 시나리오:**\n1. 공격자가 자신의 계정으로 인증 시작\n2. Callback URL을 가로채서 피해자에게 전송\n3. 피해자가 클릭하면 공격자 계정으로 로그인\n\n**State로 방어:**\n• 세션의 state와 콜백의 state 비교\n• 일치하지 않으면 요청 거부\n• 공격자는 피해자의 state를 모름"
+      }
+    },
+    {
+      "id": "login-1",
+      "stage": 2,
+      "from": "browser",
+      "to": "idp",
+      "label": "4. 사용자 인증",
+      "sublabel": "ID/PW 입력 → 권한 동의",
+      "tooltip": {
+        "type": "security",
+        "stepId": "login-1",
+        "title": "인증 수행",
+        "content": "사용자가 IdP에서 인증을 완료합니다."
+      }
+    },
+    {
+      "id": "code-1",
+      "stage": 2,
+      "from": "idp",
+      "to": "backend",
+      "label": "5. Authorization Code 발급",
+      "sublabel": "302 Redirect: /callback?code={code}&state={state}",
+      "tooltip": {
+        "type": "security",
+        "stepId": "code-1",
+        "title": "Code 발급",
+        "content": "**IdP가 전달하는 것:**\n• `code`: 일회용 인증 코드\n• `state`: 처음 받은 값 그대로 반환\n\n⚠️ 이 code는 아직 토큰이 아님!"
+      }
+    },
+    {
+      "id": "state-verify",
+      "stage": 2,
+      "from": "backend",
+      "to": "backend",
+      "label": "6. State 검증",
+      "sublabel": "session.state === callback.state ?",
+      "highlight": true,
+      "tooltip": {
+        "type": "security",
+        "stepId": "state-verify",
+        "title": "🔐 State 검증 과정",
+        "content": "**검증 로직:**\n```javascript\nif (callback.state !== session.state) {\n  throw new Error('CSRF 공격 감지!');\n}\n\n// 검증 성공 → state 삭제 (재사용 방지)\ndelete session.state;\n```\n\n**실패 시나리오:**\n• State 불일치 → CSRF 공격 가능성\n• State 없음 → 비정상 요청\n• State 재사용 → 리플레이 공격"
+      }
+    },
+    {
+      "id": "attack-scenario-2",
+      "stage": 3,
+      "from": "attacker",
+      "to": "idp",
+      "label": "❌ Code 가로채기 시도",
+      "sublabel": "네트워크 스니핑 또는 로그 탈취",
+      "color": "#ff4444",
+      "dashed": true,
+      "tooltip": {
+        "type": "security",
+        "stepId": "attack-scenario-2",
+        "title": "🚫 PKCE가 없다면?",
+        "content": "**공격 시나리오:**\n1. 공격자가 Authorization Code 가로채기\n2. 공격자가 Code로 토큰 교환 시도\n3. 성공하면 사용자 계정 접근 가능\n\n**PKCE로 방어:**\n• Code만으로는 토큰 교환 불가\n• code_verifier도 함께 필요\n• 공격자는 verifier를 모름"
+      }
+    },
+    {
+      "id": "token-1",
+      "stage": 3,
+      "from": "backend",
+      "to": "idp",
+      "label": "7. 토큰 교환 요청",
+      "sublabel": "POST /token { code, code_verifier, ... }",
+      "highlight": true,
+      "tooltip": {
+        "type": "security",
+        "stepId": "token-1",
+        "title": "토큰 교환",
+        "content": "**전송 데이터:**\n```javascript\n{\n  grant_type: 'authorization_code',\n  code: 'AUTH_CODE_FROM_CALLBACK',\n  code_verifier: session.codeVerifier,\n  client_id: 'your_app_id',\n  client_secret: 'your_secret'\n}\n```\n\n중요: code_verifier를 함께 전송!"
+      }
+    },
+    {
+      "id": "pkce-verify",
+      "stage": 3,
+      "from": "idp",
+      "to": "idp",
+      "label": "8. PKCE 검증",
+      "sublabel": "SHA256(code_verifier) == stored_code_challenge ?",
+      "highlight": true,
+      "tooltip": {
+        "type": "security",
+        "stepId": "pkce-verify",
+        "title": "🔐 PKCE 검증 과정",
+        "content": "**IdP의 검증 로직:**\n```javascript\n// 1. 받은 verifier를 해시\nconst calculated = SHA256(code_verifier);\n\n// 2. 저장된 challenge와 비교\nif (calculated !== stored_code_challenge) {\n  throw new Error('PKCE 검증 실패!');\n}\n\n// 3. 검증 성공 → 토큰 발급\n```\n\n**보안 효과:**\n• Code를 가로채도 verifier 없으면 무용\n• Verifier는 백엔드에만 저장\n• 일회용으로 사용 후 폐기"
+      }
+    },
+    {
+      "id": "token-2",
+      "stage": 3,
+      "from": "idp",
+      "to": "backend",
+      "label": "9. 토큰 발급",
+      "sublabel": "{ access_token, id_token, refresh_token }",
+      "tooltip": {
+        "type": "security",
+        "stepId": "token-2",
+        "title": "토큰 수신",
+        "content": "PKCE 검증 성공 후 토큰들을 받습니다."
+      }
+    },
+    {
+      "id": "security-summary",
+      "stage": 4,
+      "from": "backend",
+      "to": "backend",
+      "label": "10. 보안 검증 완료",
+      "sublabel": "State ✓ PKCE ✓ → 안전한 인증",
+      "highlight": true,
+      "tooltip": {
+        "type": "security",
+        "stepId": "security-summary",
+        "title": "🛡️ 보안 메커니즘 요약",
+        "content": "**State의 역할:**\n• CSRF 공격 방지\n• 요청의 무결성 보장\n• 세션 연결 검증\n\n**PKCE의 역할:**\n• Authorization Code 탈취 방지\n• Public Client 보호\n• 중간자 공격 대응\n\n**함께 사용하는 이유:**\n• State: 요청 자체의 정당성 검증\n• PKCE: Code 교환 과정 보호\n• 다층 방어(Defense in Depth)"
+      }
+    },
+    {
+      "id": "session-1",
+      "stage": 4,
+      "from": "backend",
+      "to": "browser",
+      "label": "11. 로그인 완료",
+      "sublabel": "세션 생성 → 메인 페이지",
+      "tooltip": {
+        "type": "security",
+        "stepId": "session-1",
+        "title": "인증 완료",
+        "content": "모든 보안 검증을 통과하고 안전하게 로그인되었습니다."
+      }
+    }
+  ],
+  "stageSeparators": [
+    3,
+    6,
+    9
+  ],
+  "securityFeatures": {
+    "state": {
+      "purpose": "CSRF 공격 방지",
+      "generation": "crypto.randomBytes(32)",
+      "storage": "서버 세션",
+      "validation": "콜백 시 비교",
+      "lifetime": "일회용"
+    },
+    "pkce": {
+      "purpose": "Authorization Code 탈취 방지",
+      "verifier": "43-128자 랜덤 문자열",
+      "challenge": "SHA256(verifier)",
+      "storage": "verifier는 서버, challenge는 IdP",
+      "validation": "토큰 교환 시 검증",
+      "lifetime": "일회용"
+    }
+  },
+  "variables": {
+    "provider": "Provider name (e.g., Microsoft, Google)",
+    "idp_url": "IdP authorization endpoint"
+  }
+}

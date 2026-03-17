@@ -7,10 +7,10 @@
       "file": "oidc-standard.json"
     },
     {
-      "id": "oidc-simple",
-      "name": "OIDC 간소화 플로우",
-      "description": "Discovery/JWKS 없는 기본 OAuth 2.0 플로우",
-      "file": "oidc-simple.json"
+      "id": "oidc-security-detailed",
+      "name": "OIDC 보안 상세 분석",
+      "description": "PKCE와 State의 보안 메커니즘을 상세히 설명하는 OIDC 플로우",
+      "file": "oidc-security-detailed.json"
     }
   ]
 }

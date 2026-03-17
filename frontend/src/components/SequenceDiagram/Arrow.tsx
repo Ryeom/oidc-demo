@@ -18,7 +18,6 @@ interface ArrowProps {
   stepIndexInStage: number; // 같은 stage 내에서의 순서 (0부터 시작)
   onClick?: () => void;
   onHover?: (hovering: boolean, event?: React.MouseEvent) => void;
-  tooltipData?: { request?: any; response?: any };
 }
 
 const STATE_COLORS: Record<ArrowVisualState, string> = {
@@ -39,7 +38,6 @@ export function Arrow({ from, to, y, label, sublabel, url, state, stepIndexInSta
   const x1 = PARTICIPANT_X[from];
   const x2 = PARTICIPANT_X[to];
   const isClickable = state === 'past' || state === 'current' || state === 'hold';
-  const isHoverable = isClickable;
   const direction = x2 > x1 ? 1 : -1;
   const arrowHeadX = x2 - direction * 8;
   const midX = (x1 + x2) / 2;
@@ -49,7 +47,7 @@ export function Arrow({ from, to, y, label, sublabel, url, state, stepIndexInSta
   const animationDelay = stepIndexInStage * 1.0; // 각 화살표마다 1.0초 딜레이
 
   const handleMouseEnter = (e: React.MouseEvent) => {
-    if (isHoverable && onHover) {
+    if (isClickable && onHover) {
       onHover(true, e);
     }
   };
